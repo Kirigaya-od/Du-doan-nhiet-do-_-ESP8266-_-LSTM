@@ -32,29 +32,23 @@ def get_data_from_db():
     return df
 
 # --- 2. HÀM DỰ BÁO CHÍNH ---
-def make_prediction(df):
+def make_prediction_10min(df):
     look_back = 10
     if len(df) < look_back:
         return None, None
 
-    # Chuẩn hóa dữ liệu tương tự lúc train [cite: 38]
     scaler = MinMaxScaler(feature_range=(0, 1))
+    # Phải đảm bảo fit_transform trên cùng tập dữ liệu hoặc load scaler đã lưu
     scaled_data = scaler.fit_transform(df['temperature'].values.reshape(-1, 1))
     
-    # Lấy 10 điểm cuối cùng để làm đầu vào dự báo
-    input_window = scaled_data[-look_back:] 
-    input_window = np.reshape(input_window, (1, look_back, 1)) 
+    input_window = scaled_data[-look_back:].reshape(1, look_back, 1)
     
     try:
-        # Tải mô hình đã lưu
-        model = load_model('my_model.keras')
-        # Dự báo
+        model = load_model('my_model.keras') 
         prediction_scaled = model.predict(input_window)
-        # Chuyển về độ C
         prediction_celsius = scaler.inverse_transform(prediction_scaled)
         return prediction_celsius[0][0], df['temperature'].iloc[-1]
     except Exception as e:
-        st.error(f"Lỗi khi load mô hình: {e}")
         return None, None
 
 # --- GIAO DIỆN WEB ---
@@ -63,12 +57,12 @@ st.write("Dữ liệu được cập nhật từ cảm biến ESP32 qua DynamoDB
 
 # Lấy dữ liệu và thực hiện dự báo
 data = get_data_from_db()
-predicted_temp, current_temp = make_prediction(data)
+predicted_temp, current_temp = make_prediction_10min(data)
 
 if predicted_temp is not None:
     # --- LOGIC THÔNG BÁO THÔNG MINH ---
     def get_recommendation(temp):
-        if temp >= 32:
+        if temp >= 30:
             return "🥵 Nóng quá rồi! Bạn nên bật máy lạnh đi thôi.", "error"
         elif temp <= 22:
             return "🥶 Lạnh quá! Đắp thêm mền hoặc mặc áo khoác nhé.", "info"
@@ -81,7 +75,7 @@ if predicted_temp is not None:
     col1, col2 = st.columns(2)
     with col1:
         st.metric(label="Nhiệt độ hiện tại", value=f"{current_temp:.1f} °C")
-        st.metric(label="Dự báo phút tới", value=f"{predicted_temp:.1f} °C", 
+        st.metric(label="Dự báo 10 phút tới", value=f"{predicted_temp:.1f} °C", 
                   delta=f"{predicted_temp - current_temp:.2f} °C")
     
     with col2:
