@@ -23,11 +23,10 @@ def get_data_from_db():
     response = table.scan()
     df = pd.DataFrame(response['Items'])
     
-    # Tiền xử lý: Ép kiểu và lọc rác [cite: 37]
     df['temperature'] = pd.to_numeric(df['temperature'], errors='coerce')
     df['timestamp'] = pd.to_numeric(df['timestamp'], errors='coerce')
     df = df.dropna(subset=['temperature'])
-    df = df[df['temperature'] > 15] # Loại bỏ giá trị 0.8 hoặc nhiễu
+    df = df[df['temperature'] > 15] 
     df = df.sort_values('timestamp')
     return df
 
@@ -38,7 +37,6 @@ def make_prediction_10min(df):
         return None, None
 
     scaler = MinMaxScaler(feature_range=(0, 1))
-    # Phải đảm bảo fit_transform trên cùng tập dữ liệu hoặc load scaler đã lưu
     scaled_data = scaler.fit_transform(df['temperature'].values.reshape(-1, 1))
     
     input_window = scaled_data[-look_back:].reshape(1, look_back, 1)
@@ -60,7 +58,7 @@ data = get_data_from_db()
 predicted_temp, current_temp = make_prediction_10min(data)
 
 if predicted_temp is not None:
-    # --- LOGIC THÔNG BÁO THÔNG MINH ---
+    # --- THÔNG BÁO THÔNG MINH ---
     def get_recommendation(temp):
         if temp >= 30:
             return "🥵 Nóng quá rồi! Bạn nên bật máy lạnh đi thôi.", "error"
